@@ -75,9 +75,10 @@
 
   const $ = id => document.getElementById(id);
   const tabs = [$('tab-ticket'), $('tab-seo')];
-  function selectTab(index, focus = false) {
+  function selectTab(index, focus = false, syncHash = true) {
     tabs.forEach((tab, i) => { tab.setAttribute('aria-selected', String(i === index)); tab.tabIndex = i === index ? 0 : -1; $(tab.getAttribute('aria-controls')).hidden = i !== index; });
     if (focus) tabs[index].focus();
+    if (syncHash && root.location && root.history && typeof root.history.replaceState === 'function') root.history.replaceState(null, '', index === 1 ? '#csg' : '#1927');
   }
   tabs.forEach((tab, i) => {
     tab.addEventListener('click', () => selectTab(i));
@@ -178,4 +179,9 @@
   $('preset-after').addEventListener('click', () => loadPreset(true));
   $('audit').addEventListener('click', runAudit);
   renderTicket(); loadPreset(false);
+  if (root.location) {
+    const selectFromLocation = () => selectTab(root.location.hash === '#csg' ? 1 : 0, false, false);
+    selectFromLocation();
+    if (typeof root.addEventListener === 'function') root.addEventListener('hashchange', selectFromLocation);
+  }
 })(typeof window === 'undefined' ? globalThis : window);
