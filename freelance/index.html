@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Freelance · Web interaction lab</title>
+  <meta name="description" content="Hai demo tương tác tái dựng độc lập bằng dữ liệu giả: ticketing UI và kiểm metadata local.">
+  <link rel="stylesheet" href="style.css">
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <header class="topbar"><a href="../" class="back">Về demo portal</a><span>FREELANCE / INTERACTION LAB</span></header>
+  <main>
+    <section class="intro" aria-labelledby="page-title">
+      <p class="eyebrow">TỪ PHẠM VI CV ĐẾN MÔ PHỎNG TƯƠNG TÁC</p>
+      <h1 id="page-title">Một thao tác.<br>Một kết quả thấy được.</h1>
+      <p class="lead">Khám phá luồng mua vé và cách metadata được kiểm tra qua hai bản tái dựng độc lập.</p>
+      <p class="disclosure">Bản demo tương tác tái dựng độc lập • Dữ liệu giả • Không kết nối hệ thống công ty/khách hàng</p>
+      <details class="scope"><summary>Phạm vi của bản demo</summary><p>Minh họa phần việc frontend/ticketing/payment UI và SEO/debug/scripts/assets được mô tả trong CV. Đây không phải website khách hàng, code gốc hay ticketing production. Chưa có timeline hoặc số đo lịch sử được xác minh. Demo mới không là bằng chứng những luồng này từng được triển khai cho khách hàng.</p></details>
+    </section>
+
+    <div class="tabs" role="tablist" aria-label="Chọn demo freelance">
+      <button id="tab-ticket" role="tab" aria-selected="true" aria-controls="panel-ticket" tabindex="0" type="button">Concept for 1927 Show<span>Ticketing & payment UI</span></button>
+      <button id="tab-seo" role="tab" aria-selected="false" aria-controls="panel-seo" tabindex="-1" type="button">Concept for Chuyen Sai Gon<span>Local metadata audit</span></button>
+    </div>
+
+    <section id="panel-ticket" role="tabpanel" aria-labelledby="tab-ticket">
+      <div class="section-heading"><div><p class="eyebrow">DEMO VÉ / SYNTHETIC</p><h2>Chọn vé. Gặp lỗi. Thử lại.</h2></div><p>Giá và suất diễn đều là dữ liệu mẫu.<br>Không tạo đơn hoặc thu tiền thật.</p></div>
+      <div class="ticket-layout">
+        <section class="event-card" aria-labelledby="event-name">
+          <div class="event-art" aria-hidden="true"><span>STUDIO<br>SESSION</span><div class="orbit"></div><small>SOUND IN A SMALL ROOM</small></div>
+          <div class="event-info"><p class="eyebrow">SUẤT DEMO · 19:30</p><h3 id="event-name">Đêm thử âm</h3><p>Một buổi diễn tưởng tượng trong phòng nhạc nhỏ. Chọn hạng vé để bắt đầu.</p>
+            <form id="ticket-form" novalidate>
+              <label for="ticket-tier">Hạng vé mẫu</label>
+              <select id="ticket-tier" name="tier"><option value="standard">Standard · 150.000 ₫</option><option value="front">Front row · 250.000 ₫</option></select>
+              <label for="ticket-quantity">Số lượng <span class="muted">(1–6 vé)</span></label>
+              <input id="ticket-quantity" name="quantity" type="number" min="1" max="6" step="1" value="2" inputmode="numeric" aria-describedby="quantity-help ticket-error">
+              <p id="quantity-help" class="help">Tổng tiền tính từ giá mẫu của hạng vé, không nhận giá từ ô nhập.</p>
+              <p id="ticket-error" class="error" role="alert"></p>
+              <button id="add-cart" type="submit" class="primary">Cập nhật giỏ vé</button>
+            </form>
+          </div>
+        </section>
+        <aside class="cart-card" aria-labelledby="cart-title">
+          <div class="card-heading"><h3 id="cart-title">Giỏ vé</h3><span class="pill">LOCAL ONLY</span></div>
+          <p id="cart-description" class="muted">Chưa có vé trong giỏ.</p>
+          <div class="total"><span>Tổng mẫu</span><strong id="cart-total">0 ₫</strong></div>
+          <label for="payment-scenario">Kịch bản thanh toán giả</label>
+          <select id="payment-scenario"><option value="fail-once">Lần đầu lỗi, retry thành công</option><option value="always-fail">Luôn lỗi để thử recovery</option><option value="success">Thành công ngay</option></select>
+          <p class="help">Mỗi lần xử lý mất khoảng 0,7 giây, hoàn toàn trong trình duyệt. Đổi kịch bản sẽ bắt đầu lượt mới.</p>
+          <p id="payment-status" class="payment-status" role="status" aria-live="polite">Thêm vé trước khi chạy mô phỏng.</p>
+          <button id="pay" type="button" class="primary" disabled>Chạy thanh toán giả</button>
+          <button id="retry" type="button" class="secondary" hidden>Thử lại</button>
+          <button id="reset-ticket" type="button" class="quiet">Xóa giỏ và bắt đầu lại</button>
+          <h4>Nhật ký mô phỏng</h4><ol id="payment-log" class="timeline" aria-label="Các bước của lượt mô phỏng"></ol>
+          <p class="fine">UI lock trong bản demo chỉ chặn thao tác lặp tại giao diện. Không chứng minh server idempotency hay payment gateway thật.</p>
+        </aside>
+      </div>
+    </section>
+
+    <section id="panel-seo" role="tabpanel" aria-labelledby="tab-seo" hidden>
+      <div class="section-heading"><div><p class="eyebrow">DEMO SEO / LOCAL FIXTURE</p><h2>Metadata nào đang sai?</h2></div><p>Đọc fixture, xem lý do lỗi,<br>rồi sửa từng trường để kiểm lại.</p></div>
+      <div class="seo-toolbar"><div class="button-group"><button id="preset-before" type="button" class="secondary">Nạp fixture lỗi</button><button id="preset-after" type="button" class="primary">Nạp fixture đã sửa</button></div><span class="fine">Before / after của fixture này, không phải lịch sử website khách hàng.</span></div>
+      <div class="seo-layout">
+        <section class="metadata-card" aria-labelledby="metadata-title"><h3 id="metadata-title">Metadata đang kiểm</h3>
+          <fieldset class="fixes"><legend>Áp dụng từng sửa đổi mẫu</legend><label><input id="fix-title" type="checkbox"> Title</label><label><input id="fix-url" type="checkbox"> URL</label><label><input id="fix-canonical" type="checkbox"> Canonical</label><label><input id="fix-schema" type="checkbox"> Schema</label></fieldset>
+          <label for="seo-title">Title <span class="muted">(quy tắc fixture: 10–70 ký tự)</span></label><input id="seo-title" type="text" maxlength="300" spellcheck="false">
+          <label for="seo-url">URL bài mẫu</label><input id="seo-url" type="text" maxlength="500" spellcheck="false" aria-describedby="url-help"><p id="url-help" class="help">Chỉ đọc chuỗi URL. Không fetch, crawl hoặc điều hướng tới địa chỉ đã nhập.</p>
+          <label for="seo-canonical">Canonical</label><input id="seo-canonical" type="text" maxlength="500" spellcheck="false">
+          <label for="seo-schema">Structured data / JSON mẫu</label><textarea id="seo-schema" rows="8" maxlength="3000" spellcheck="false" aria-describedby="schema-help"></textarea><p id="schema-help" class="help">Rule local: Article, headline khớp title và mainEntityOfPage khớp URL sạch của fixture.</p>
+          <button id="audit" type="button" class="primary">Kiểm metadata hiện tại</button>
+        </section>
+        <div class="audit-column">
+          <article class="article-preview" aria-labelledby="article-title"><span class="pill">BÀI ĐỌC TƯỞNG TƯỢNG</span><p class="eyebrow">GHI CHÉP ĐÔ THỊ</p><h3 id="article-title">Một buổi sáng ở thành phố mẫu</h3><p>Quán nhỏ mở cửa, một tách cà phê trên bàn và nhịp phố bắt đầu chậm rãi. Bài đọc này chỉ là nội dung giả để minh họa metadata.</p><p id="article-url" class="preview-url"></p></article>
+          <section class="audit-card" aria-labelledby="audit-title"><div class="card-heading"><h3 id="audit-title">Kết quả kiểm local</h3><span id="audit-count" class="pill">Chưa chạy</span></div><p id="audit-notice" class="help" role="status" aria-live="polite">Nạp fixture rồi chạy kiểm.</p><ul id="audit-results" class="audit-results"></ul>
+            <details><summary>Metadata đã dùng trong lần kiểm</summary><pre id="metadata-output"></pre></details>
+            <p class="fine">Các rule chỉ kiểm tính nhất quán của fixture. Không đo PageSpeed, không cam kết rich results, traffic hay thứ hạng tìm kiếm.</p>
+          </section>
+        </div>
+      </div>
+    </section>
+    <footer>Independent reconstruction · Vanilla JavaScript · Chạy local, không kết nối khách hàng</footer>
+  </main>
+</body>
+</html>

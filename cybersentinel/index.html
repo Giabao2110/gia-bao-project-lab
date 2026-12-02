@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Playground phân loại dấu hiệu lộ thông tin bằng heuristic trong trình duyệt. Dữ liệu giả, thông báo mô phỏng, không kết nối dịch vụ.">
+  <title>CyberSentinel — Threat triage playground</title>
+  <link rel="stylesheet" href="./style.css">
+  <script src="./app.js" defer></script>
+</head>
+<body>
+  <a class="skip" href="#playground">Đến playground</a>
+  <header class="site-header wrap">
+    <a class="back" href="../">Các bản demo</a>
+    <span class="header-label">CYBERSENTINEL / PUBLIC LAB</span>
+  </header>
+  <main class="wrap">
+    <section class="intro" aria-labelledby="page-title">
+      <div>
+        <p class="eyebrow">THREAT TRIAGE PLAYGROUND</p>
+        <h1 id="page-title">Đọc dấu hiệu.<br>Hiểu quyết định.</h1>
+        <p class="lead">Thử cách một bộ luật phân biệt giá trị được gán, dữ liệu đã che và ngữ cảnh mơ hồ. Xem bằng chứng trước khi quyết định.</p>
+      </div>
+      <aside class="scope-note">
+        <span class="tag">HEURISTIC · TRONG TRÌNH DUYỆT</span>
+        <p>Bản demo tương tác tái dựng độc lập • Dữ liệu giả • Không kết nối hệ thống công ty/khách hàng</p>
+        <p class="muted">Không live LLM, AWS hay SNS. Kết quả không bảo đảm phát hiện mọi secret; chỉ thử bằng dữ liệu giả.</p>
+      </aside>
+    </section>
+
+    <section id="playground" class="workspace" aria-label="Khu vực phân tích">
+      <div class="panel input-panel">
+        <div class="panel-heading"><h2>Dữ liệu đầu vào</h2><span class="small muted">Chạy hoàn toàn local</span></div>
+        <p class="help" id="input-help">Chọn mẫu hoặc viết ví dụ giả của bạn. Tối đa 2.000 ký tự; nội dung không được gửi hay lưu.</p>
+        <div class="presets" role="group" aria-label="Nạp dữ liệu mẫu">
+          <button type="button" data-preset="benign">Văn bản thường</button>
+          <button type="button" data-preset="credential">Credential-like</button>
+          <button type="button" data-preset="redacted">Đã che giá trị</button>
+          <button type="button" data-preset="ambiguous">Mơ hồ</button>
+        </div>
+        <label class="field-label" for="input-text">Nội dung synthetic</label>
+        <textarea id="input-text" maxlength="2000" rows="8" spellcheck="false" aria-describedby="input-help input-count" placeholder="Ví dụ giả: password : &quot;DEMO_ONLY_cedar-17&quot;"></textarea>
+        <div class="input-footer"><span id="input-count" class="small muted">0 / 2.000</span><span class="small muted">Không cần API key</span></div>
+        <label class="field-label" for="analysis-mode">Tình huống phân tích</label>
+        <select id="analysis-mode">
+          <option value="normal">Bộ luật hoạt động bình thường</option>
+          <option value="fallback">Giả lập lỗi bộ luật chính, dùng fallback</option>
+          <option value="error">Giả lập cả phân tích và fallback lỗi</option>
+        </select>
+        <p class="help">Fallback mô phỏng chỉ dò trường password; có thể bỏ sót dấu hiệu khác.</p>
+        <div class="actions"><button id="run" type="button" class="primary">Phân tích dữ liệu</button><button id="reset" type="button" class="secondary">Đặt lại</button></div>
+      </div>
+
+      <div class="panel result-panel" aria-labelledby="result-heading">
+        <div class="panel-heading"><h2 id="result-heading">Kết quả triage</h2><span id="result-status" class="badge neutral">Chưa chạy</span></div>
+        <div id="verdict" class="verdict neutral" role="status" aria-live="polite" aria-atomic="true">
+          <span id="severity" class="severity">CHỜ DỮ LIỆU</span>
+          <h3 id="verdict-title">Bắt đầu từ một ví dụ.</h3>
+          <p id="verdict-detail">Nạp mẫu rồi bấm Phân tích dữ liệu để xem bộ luật quyết định thế nào.</p>
+          <p id="confidence" class="basis">Không sử dụng điểm xác suất.</p>
+        </div>
+        <div class="notification">
+          <h3>Thông báo mock</h3>
+          <p class="help">Tự thử lỗi và phục hồi. “Mock accepted” chỉ là trạng thái trong demo, không có thông báo thật.</p>
+          <label class="field-label" for="delivery-mode">Tình huống gửi</label>
+          <select id="delivery-mode">
+            <option value="fail-first">Lần đầu lỗi, thử lại thành công</option>
+            <option value="success">Thành công ngay</option>
+            <option value="fail">Luôn lỗi</option>
+          </select>
+          <div class="counters" aria-label="Bộ đếm thông báo trong demo">
+            <div><span id="recorded">0</span><small>Ghi nhận</small></div>
+            <div><span id="attempts">0</span><small>Lần thử</small></div>
+            <div><span id="accepted">0</span><small>Mock accepted</small></div>
+          </div>
+          <p id="notification-detail" class="notification-detail" role="status" aria-live="polite">Chỉ mở gửi mock khi có assignment cần rà soát.</p>
+          <button id="send" type="button" class="secondary" disabled>Gửi thông báo mô phỏng</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel evidence-panel" aria-labelledby="evidence-heading">
+      <div class="panel-heading"><h2 id="evidence-heading">Bằng chứng của bộ luật</h2><span class="small muted">Giá trị được gán · Placeholder · Ngữ cảnh</span></div>
+      <div class="evidence-grid">
+        <div><h3 class="subheading">Nội dung và vùng khớp</h3><pre id="highlighted" class="highlighted" tabindex="0" aria-label="Nội dung được tô vùng khớp">Chưa có kết quả phân tích.</pre><p class="help">Vàng: cần rà soát. Xanh xám: placeholder/example được loại hoặc trường nằm ngoài phạm vi fallback.</p></div>
+        <div><h3 class="subheading">Vì sao có kết quả này?</h3><ul id="rules" class="rules"><li>Bộ luật chỉ chạy sau khi bạn bấm phân tích.</li></ul></div>
+      </div>
+    </section>
+
+    <section class="panel trace-panel" aria-labelledby="trace-heading">
+      <div class="panel-heading"><h2 id="trace-heading">Dòng xử lý</h2><span class="small muted">Cập nhật từ thao tác vừa thực hiện</span></div>
+      <ol id="timeline" class="timeline"><li>Đang chờ dữ liệu giả.</li></ol>
+    </section>
+    <footer><strong>Phạm vi demo.</strong> Bộ luật JavaScript nhỏ được viết độc lập để minh họa triage; không phải bản triển khai Python, kết quả benchmark hay hệ thống phát hiện production. Không mô phỏng độ chính xác LLM. “Không khớp” không đồng nghĩa nội dung an toàn.</footer>
+  </main>
+</body>
+</html>
