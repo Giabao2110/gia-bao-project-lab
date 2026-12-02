@@ -1,7 +1,7 @@
 (function (root) {
   'use strict';
   const TIERS = Object.freeze({ standard: Object.freeze({ label: 'Standard', price: 150000 }), front: Object.freeze({ label: 'Front row', price: 250000 }) });
-  const SCENARIOS = ['fail-once', 'always-fail', 'success'];
+  const SCENARIOS = ['fail-once', 'always-fail', 'success', 'response-lost-once'];
   const CLEAN_URL = 'https://example.invalid/stories/buoi-sang-thanh-pho';
   const FIXED_TITLE = 'Buổi sáng ở thành phố mẫu — Ghi chép đô thị';
   const FIXED_SCHEMA = JSON.stringify({ '@context': 'https://schema.org', '@type': 'Article', headline: FIXED_TITLE, mainEntityOfPage: CLEAN_URL }, null, 2);
@@ -35,8 +35,50 @@
   }
   function finishPayment(state) {
     if (state.status !== 'pending') throw new Error('Không có lượt mô phỏng đang chờ.');
+    if (state.scenario === 'response-lost-once') throw new Error('Kịch bản mất response cần ledger local và request key.');
     const failed = state.scenario === 'always-fail' || (state.scenario === 'fail-once' && state.attempts === 1);
     return { ...state, status: failed ? 'failed' : 'success', events: record(state, failed ? 'Lỗi giả lập: chưa hoàn tất. Giữ giỏ vé để thử lại.' : 'Thành công giả lập. Không tạo đơn và không thu tiền thật.') };
+  }
+  // Synthetic in-memory acceptance ledger. No payment provider or durable storage.
+  // Do not evict old keys on capacity: that would let a retry create another receipt.
+  function createLedger(capacity = 8) {
+    if (!Number.isInteger(capacity) || capacity < 1 || capacity > 16) throw new Error('Capacity local phải từ 1 đến 16.');
+    const entries = new Map();
+    let commits = 0, replays = 0, conflicts = 0;
+    return Object.freeze({
+      accept(key, cart) {
+        if (typeof key !== 'string' || !/^demo-[1-9]\d{0,5}$/.test(key)) throw new Error('Request key giả không hợp lệ.');
+        if (!cart || typeof cart !== 'object') throw new Error('Giỏ vé giả không hợp lệ.');
+        const checked = calculateCart(cart.tier, cart.quantity);
+        const fingerprint = `${checked.tier}:${checked.quantity}`;
+        if (entries.has(key)) {
+          const previous = entries.get(key);
+          if (previous.fingerprint !== fingerprint) {
+            conflicts += 1;
+            return { code: 'KEY_REUSE_CONFLICT', receipt: null, replayed: false };
+          }
+          replays += 1;
+          return { code: 'ACCEPTED', receipt: previous.receipt, replayed: true };
+        }
+        if (entries.size >= capacity) return { code: 'LEDGER_FULL', receipt: null, replayed: false };
+        const receipt = Object.freeze({ id: `receipt-${key}`, tier: checked.tier, quantity: checked.quantity, total: checked.total });
+        entries.set(key, { fingerprint, receipt }); commits += 1;
+        return { code: 'ACCEPTED', receipt, replayed: false };
+      },
+      stats() { return { entries: entries.size, commits, replays, conflicts }; }
+    });
+  }
+  function settleLostResponse(state, ledger, key) {
+    if (state.status !== 'pending' || state.scenario !== 'response-lost-once') throw new Error('Chỉ settle lượt pending trong kịch bản mất response.');
+    const accepted = ledger.accept(key, state.cart);
+    if (accepted.code !== 'ACCEPTED') {
+      const message = accepted.code === 'LEDGER_FULL' ? 'Ledger demo đầy. Bắt đầu lại để tạo phiên memory mới.' : 'Key đã dùng cho giỏ khác: từ chối thay vì tạo receipt mới.';
+      return { state: { ...state, status: 'failed', delivery: 'rejected', events: record(state, message) }, delivery: 'rejected', code: accepted.code, receipt: null };
+    }
+    const lost = state.attempts === 1 && !accepted.replayed;
+    const delivery = lost ? 'response-lost' : accepted.replayed ? 'replayed' : 'received';
+    const message = lost ? 'Ledger local ghi nhận 1 receipt, response giả bị mất. Retry phải giữ nguyên key.' : `Nhận lại ${accepted.receipt.id}; ${accepted.replayed ? 'replay cùng key, không ghi thêm.' : 'response local được nhận.'}`;
+    return { state: { ...state, status: lost ? 'failed' : 'success', delivery, events: record(state, message) }, delivery, code: accepted.code, receipt: lost ? null : accepted.receipt };
   }
   function fixture(fixes = {}) {
     return Object.fromEntries(Object.keys(BEFORE).map(k => [k, fixes[k] ? AFTER[k] : BEFORE[k]]));
@@ -68,7 +110,7 @@
       { key: 'schema', label: 'Structured data', ok: validSchema, reason: schemaReason }
     ];
   }
-  const api = { TIERS, CLEAN_URL, BEFORE, AFTER, quantity, calculateCart, createState, setCart, startPayment, finishPayment, fixture, auditMetadata };
+  const api = { TIERS, CLEAN_URL, BEFORE, AFTER, quantity, calculateCart, createState, setCart, startPayment, finishPayment, createLedger, settleLostResponse, fixture, auditMetadata };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.FreelanceDemo = api;
   if (typeof document === 'undefined') return;
@@ -76,9 +118,9 @@
   const $ = id => document.getElementById(id);
   const tabs = [$('tab-ticket'), $('tab-seo')];
   function selectTab(index, focus = false, syncHash = true) {
+    if (syncHash && root.location && root.history && typeof root.history.replaceState === "function") root.history.replaceState(null, "", index === 1 ? "#csg" : "#1927");
     tabs.forEach((tab, i) => { tab.setAttribute('aria-selected', String(i === index)); tab.tabIndex = i === index ? 0 : -1; $(tab.getAttribute('aria-controls')).hidden = i !== index; });
     if (focus) tabs[index].focus();
-    if (syncHash && root.location && root.history && typeof root.history.replaceState === 'function') root.history.replaceState(null, '', index === 1 ? '#csg' : '#1927');
   }
   tabs.forEach((tab, i) => {
     tab.addEventListener('click', () => selectTab(i));
@@ -94,6 +136,11 @@
   let dirty = false;
   let generation = 0;
   let timer = null;
+  let ledger = createLedger();
+  let requestSequence = 0;
+  let requestKey = null;
+  let receipt = null;
+  function newIntent() { requestKey = `demo-${++requestSequence}`; receipt = null; $('conflict-result').textContent = ''; }
   const money = n => new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(n);
   function cancelTimer() { generation += 1; if (timer !== null) clearTimeout(timer); timer = null; }
   function renderTicket() {
@@ -106,6 +153,9 @@
     $('cart-total').textContent = money(state.cart ? state.cart.total : 0);
     const messages = { empty: 'Thêm vé trước khi chạy mô phỏng.', ready: 'Giỏ vé sẵn sàng. Chạy để quan sát state transition.', pending: 'Đang xử lý mô phỏng… Không có kết nối thanh toán.', failed: 'Lỗi giả lập. Giỏ vé được giữ lại; có thể thử lại.', success: 'Thành công giả lập. Không tạo đơn hoặc thu tiền thật.' };
     $('payment-status').textContent = dirty ? 'Bạn đang sửa lựa chọn. Cập nhật giỏ vé trước khi chạy.' : messages[state.status];
+    if (!dirty && state.scenario === 'response-lost-once' && state.status === 'failed') {
+      $('payment-status').textContent = state.delivery === 'response-lost' ? 'Response giả bị mất sau khi ledger đã ghi nhận. Retry cùng key để lấy lại receipt.' : 'Yêu cầu bị ledger từ chối. Xem nhật ký; có thể xóa giỏ để bắt đầu phiên mới.';
+    }
     $('payment-status').dataset.state = state.status;
     $('pay').hidden = state.status === 'failed';
     $('pay').disabled = dirty || !state.cart || !['ready'].includes(state.status);
@@ -115,12 +165,18 @@
     $('payment-log').replaceChildren();
     state.events.forEach(event => { const li = document.createElement('li'); li.textContent = event; $('payment-log').append(li); });
     $('panel-ticket').setAttribute('aria-busy', String(pending));
+    $('ledger-observation').hidden = state.scenario !== 'response-lost-once';
+    $('request-key').textContent = requestKey || 'Chưa tạo key';
+    const stats = ledger.stats();
+    $('ledger-counts').textContent = `${stats.commits} receipt ghi nhận · ${stats.replays} replay · ${stats.conflicts} conflict · capacity 8`;
+    $('probe-conflict').disabled = pending || !requestKey || (!receipt && state.delivery !== 'response-lost');
+    $('receipt-detail').textContent = receipt ? `${receipt.id} · ${money(receipt.total)} · cùng receipt của lượt đầu` : 'UI chưa nhận được receipt.';
   }
   function clearTicketError() { $('ticket-error').textContent = ''; $('ticket-quantity').removeAttribute('aria-invalid'); }
   ['ticket-tier', 'ticket-quantity'].forEach(id => $(id).addEventListener('input', () => { dirty = true; clearTicketError(); renderTicket(); }));
   $('ticket-form').addEventListener('submit', e => {
     e.preventDefault();
-    try { state = setCart(state, $('ticket-tier').value, $('ticket-quantity').value); dirty = false; clearTicketError(); renderTicket(); }
+    try { state = setCart(state, $('ticket-tier').value, $('ticket-quantity').value); newIntent(); dirty = false; clearTicketError(); renderTicket(); }
     catch (err) { $('ticket-error').textContent = err.message; $('ticket-quantity').setAttribute('aria-invalid', 'true'); $('ticket-quantity').focus(); }
   });
   function pay() {
@@ -131,23 +187,34 @@
     timer = setTimeout(() => {
       timer = null;
       if (current !== generation) return;
-      state = finishPayment(state); renderTicket();
+      if (state.scenario === 'response-lost-once') {
+        const result = settleLostResponse(state, ledger, requestKey); state = result.state; receipt = result.receipt;
+      } else state = finishPayment(state);
+      renderTicket();
       if (state.status === 'failed') $('retry').focus();
       else $('payment-status').focus({ preventScroll: true });
     }, 700);
   }
   $('payment-status').tabIndex = -1;
+  $('probe-conflict').addEventListener('click', () => {
+    if (!state.cart || !requestKey || state.status === 'pending' || (!receipt && state.delivery !== 'response-lost')) return;
+    const changed = calculateCart(state.cart.tier, state.cart.quantity === 6 ? 1 : state.cart.quantity + 1);
+    const result = ledger.accept(requestKey, changed);
+    $('conflict-result').textContent = result.code === 'KEY_REUSE_CONFLICT' ? 'KEY_REUSE_CONFLICT: payload khác bị từ chối; receipt gốc và số commit giữ nguyên.' : 'Key chưa được ghi nhận; chạy kịch bản mất response trước khi thử xung đột.';
+    renderTicket();
+  });
   $('pay').addEventListener('click', pay);
   $('retry').addEventListener('click', pay);
   $('payment-scenario').addEventListener('change', () => {
     cancelTimer();
     const cart = state.cart;
     state = createState($('payment-scenario').value);
-    if (cart) state = setCart(state, cart.tier, cart.quantity);
+    if (cart) { state = setCart(state, cart.tier, cart.quantity); newIntent(); }
+    else { requestKey = null; receipt = null; }
     renderTicket();
   });
   $('reset-ticket').addEventListener('click', () => {
-    cancelTimer(); state = createState($('payment-scenario').value); dirty = false; $('ticket-tier').value = 'standard'; $('ticket-quantity').value = '2'; clearTicketError(); renderTicket(); $('ticket-quantity').focus();
+    cancelTimer(); state = createState($('payment-scenario').value); ledger = createLedger(); requestSequence = 0; requestKey = null; receipt = null; dirty = false; $('ticket-tier').value = 'standard'; $('ticket-quantity').value = '2'; clearTicketError(); $('conflict-result').textContent = ''; renderTicket(); $('ticket-quantity').focus();
   });
 
   const fields = ['title', 'url', 'canonical', 'schema'];

@@ -6,7 +6,7 @@
   <title>Freelance · Web interaction lab</title>
   <meta name="description" content="Hai demo tương tác tái dựng độc lập bằng dữ liệu giả: ticketing UI và kiểm metadata local.">
   <link rel="stylesheet" href="style.css">
-  <script src="app.js?v=20261202-links" defer></script>
+  <script src="app.js?v=20261203-ledger" defer></script>
 </head>
 <body>
   <header class="topbar"><a href="../" class="back">Về demo portal</a><span>FREELANCE / INTERACTION LAB</span></header>
@@ -16,7 +16,7 @@
       <h1 id="page-title">Một thao tác.<br>Một kết quả thấy được.</h1>
       <p class="lead">Khám phá luồng mua vé và cách metadata được kiểm tra qua hai bản tái dựng độc lập.</p>
       <p class="disclosure">Bản demo tương tác tái dựng độc lập • Dữ liệu giả • Không kết nối hệ thống công ty/khách hàng</p>
-      <details class="scope"><summary>Phạm vi của bản demo</summary><p>Minh họa phần việc frontend/ticketing/payment UI và SEO/debug/scripts/assets được mô tả trong CV. Đây không phải website khách hàng, code gốc hay ticketing production. Chưa có timeline hoặc số đo lịch sử được xác minh. Demo mới không là bằng chứng những luồng này từng được triển khai cho khách hàng.</p></details>
+      <details class="scope"><summary>Phạm vi của bản demo</summary><p>Minh họa phần việc frontend/ticketing/payment UI và SEO/debug/scripts/assets được mô tả trong CV. Đây không phải website khách hàng, code gốc hay ticketing production. Tháng dự án theo xác nhận ứng viên: 1927 Show 03/2026, Chuyen Sai Gon 06/2026; chưa suy ra khoảng bắt đầu/kết thúc hoặc kết quả lịch sử. Demo mới không là bằng chứng những luồng này từng được triển khai cho khách hàng.</p></details>
     </section>
 
     <div class="tabs" role="tablist" aria-label="Chọn demo freelance">
@@ -46,12 +46,21 @@
           <p id="cart-description" class="muted">Chưa có vé trong giỏ.</p>
           <div class="total"><span>Tổng mẫu</span><strong id="cart-total">0 ₫</strong></div>
           <label for="payment-scenario">Kịch bản thanh toán giả</label>
-          <select id="payment-scenario"><option value="fail-once">Lần đầu lỗi, retry thành công</option><option value="always-fail">Luôn lỗi để thử recovery</option><option value="success">Thành công ngay</option></select>
+          <select id="payment-scenario"><option value="fail-once">Lần đầu lỗi, retry thành công</option><option value="always-fail">Luôn lỗi để thử recovery</option><option value="success">Thành công ngay</option><option value="response-lost-once">Đã ghi nhận, mất response rồi retry cùng key</option></select>
           <p class="help">Mỗi lần xử lý mất khoảng 0,7 giây, hoàn toàn trong trình duyệt. Đổi kịch bản sẽ bắt đầu lượt mới.</p>
           <p id="payment-status" class="payment-status" role="status" aria-live="polite">Thêm vé trước khi chạy mô phỏng.</p>
           <button id="pay" type="button" class="primary" disabled>Chạy thanh toán giả</button>
           <button id="retry" type="button" class="secondary" hidden>Thử lại</button>
           <button id="reset-ticket" type="button" class="quiet">Xóa giỏ và bắt đầu lại</button>
+          <section id="ledger-observation" aria-label="Quan sát ledger memory giả" hidden>
+            <h4>Ledger local / bài thực hành mới</h4>
+            <p class="help">Key của ý định hiện tại: <strong id="request-key"></strong>. Retry giữ key; cập nhật giỏ hoặc đổi kịch bản tạo key mới.</p>
+            <p id="ledger-counts" role="status" aria-live="polite"></p>
+            <p id="receipt-detail" class="help"></p>
+            <button id="probe-conflict" type="button" class="secondary" disabled>Thử payload khác cùng key</button>
+            <p id="conflict-result" class="help" role="status" aria-live="polite"></p>
+            <p class="fine">Chỉ Map trong một tab, tối đa 8 key; đầy thì từ chối key mới, reset xóa memory. Không transaction, persistence, gateway hay idempotency backend thật. Đây là lab mới do agent dựng, không phải chức năng lịch sử của khách hàng.</p>
+          </section>
           <h4>Nhật ký mô phỏng</h4><ol id="payment-log" class="timeline" aria-label="Các bước của lượt mô phỏng"></ol>
           <p class="fine">UI lock trong bản demo chỉ chặn thao tác lặp tại giao diện. Không chứng minh server idempotency hay payment gateway thật.</p>
         </aside>
