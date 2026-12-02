@@ -140,7 +140,7 @@
   let requestSequence = 0;
   let requestKey = null;
   let receipt = null;
-  function newIntent() { requestKey = `demo-${++requestSequence}`; receipt = null; $('conflict-result').textContent = ''; }
+  function newIntent() { requestKey = `demo-${++requestSequence}`; receipt = null; state = { ...state, delivery: null }; $('conflict-result').textContent = ''; }
   const money = n => new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(n);
   function cancelTimer() { generation += 1; if (timer !== null) clearTimeout(timer); timer = null; }
   function renderTicket() {
